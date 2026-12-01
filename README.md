@@ -21,6 +21,20 @@ read-only by default.
 > AegisRMF produces **readiness indicators**. It never issues or infers CMMC certification, Conditional
 > or Final status, or an ATO. AI output is advisory; a human assessor records every result.
 
+## Live demo
+**[Open the dashboard](https://aegis-web.happypond-7ca3ac80.centralus.azurecontainerapps.io)**: a fictional machine shop's CMMC Level 2 assessment, read-only.
+
+| | |
+|---|---|
+| Dashboard | https://aegis-web.happypond-7ca3ac80.centralus.azurecontainerapps.io |
+| API docs | https://aegis-api.happypond-7ca3ac80.centralus.azurecontainerapps.io/docs |
+| MCP (streamable HTTP) | `https://aegis-mcp.happypond-7ca3ac80.centralus.azurecontainerapps.io/mcp` |
+| Read-only demo key | `aeg_demo0public_da6f0218d788384a26557eaadacfdf9633a58e633e3b4618` |
+
+The key can only read the fictional tenant: writes, exports and admin calls return 403. Hosted on Azure Container Apps +
+PostgreSQL (row-level security on), deployed by `infra/azure/deploy-demo.sh`. It runs on trial credits, so it may be
+taken down after December 2026; `docker compose up` gives you the same thing locally.
+
 ## Demos
 
 Recorded against the synthetic demo data (a fictional machine shop). AI output is always shown inside a dashed violet border; only a human reviewer's decisions change results.
@@ -80,7 +94,8 @@ Pick a general GRC platform for many frameworks. AegisRMF is narrower and goes d
 | Live Azure AI Foundry call (gpt-5-mini, keyless Entra ID auth) | ✅ 2026-11-24: 14/14 model citations passed verbatim validation on synthetic evidence; CUI gate correctly blocked the Global deployment |
 | Next.js dashboard (overview matrix, requirement detail, evidence upload and review, recording results, POA&M board, audit) | ✅ production build passes; driven end to end in headless Chrome against the demo API, desktop + mobile, 0 console errors. Screenshots in `docs/screenshots/` |
 | `docker compose up` quickstart | written; each image is smoke-tested in CI, but the full compose stack has **not been run** here (no Docker daemon) |
-| Azure hosting, Entra ID sign-in for UI, connectors | ⬜ designed, **not built or deployed** (see `docs/05-backlog.md`) |
+| Azure hosting (Container Apps + PostgreSQL Flexible, RLS) | ✅ live since 2026-12-01: dashboard loads, demo key reads, writes return 403, no key returns 401, MCP `initialize` + `tools/list` (20 tools) answered over HTTPS |
+| Entra ID sign-in for the UI, connectors | ⬜ designed, **not built** (see `docs/05-backlog.md`) |
 | CI (SQLite + PostgreSQL tests, gitleaks, SBOM) | ✅ green on GitHub Actions |
 | Container images (`ghcr.io/toolibi/aegisrmf-api`, `-web`) | built and smoke-tested by the `images` workflow on every push to main |
 | Repo stars / issues / advisories in research matrix | not retrieved (GitHub API unavailable) |
