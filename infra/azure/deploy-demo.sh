@@ -55,8 +55,10 @@ say "PostgreSQL Flexible Server (takes 5-10 minutes)"
 if ! az postgres flexible-server show -g "$RG" -n "$PG" -o none 2>/dev/null; then
   az postgres flexible-server create -g "$RG" -n "$PG" -l "$LOC" --tier Burstable --sku-name Standard_B1ms \
     --storage-size 32 --version 16 --admin-user aegisadmin --admin-password "$PG_ADMIN_PW" \
-    --public-access 0.0.0.0 --database-name aegis --yes -o none
+    --public-access 0.0.0.0 --yes -o none
 fi
+az postgres flexible-server db show -g "$RG" -s "$PG" -d aegis -o none 2>/dev/null \
+  || az postgres flexible-server db create -g "$RG" -s "$PG" -d aegis -o none
 PG_HOST="$(az postgres flexible-server show -g "$RG" -n "$PG" --query fullyQualifiedDomainName -o tsv)"
 MIG_URL="postgresql+psycopg://aegisadmin:${PG_ADMIN_PW}@${PG_HOST}:5432/aegis?sslmode=require"
 APP_URL="postgresql+psycopg://aegis_app:${APP_DB_PW}@${PG_HOST}:5432/aegis?sslmode=require"
