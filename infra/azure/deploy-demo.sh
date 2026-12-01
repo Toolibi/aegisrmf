@@ -52,7 +52,11 @@ az group create -n "$RG" -l "$LOC" -o none
 for old in $(az acr list -g "$RG" --query "[].name" -o tsv 2>/dev/null); do az acr delete -g "$RG" -n "$old" --yes -o none; done
 
 say "PostgreSQL Flexible Server (takes 5-10 minutes)"
-if ! az postgres flexible-server show -g "$RG" -n "$PG" -o none 2>/dev/null; then
+# Reuse a Ready server in the group if there is one (a failed create can leave a name that "show" still answers for).
+READY_PG="$(az postgres flexible-server list -g "$RG" --query "[?state=='Ready'].name | [0]" -o tsv 2>/dev/null || true)"
+if [ -n "$READY_PG" ]; then
+  PG="$READY_PG"
+else
   # Small (B1ms) servers aren't offered in every region on every subscription: try a few, keep the first that works.
   # A failed create keeps its name reserved for a while, so each region attempt gets its own server name.
   for R in $LOC ${PG_FALLBACK_REGIONS:-eastus2 centralus eastus westus2 southcentralus northcentralus}; do
