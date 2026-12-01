@@ -1,10 +1,11 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api, Assessment, Config, loadConfig, Me, saveConfig } from "@/lib/api";
+import { api, Assessment, Config, fetchDemoConfig, loadConfig, Me, saveConfig } from "@/lib/api";
 
 type Ctx = {
   ready: boolean;
+  demo: Config | null;
   cfg: Config | null;
   me: Me | null;
   error: string | null;
@@ -28,6 +29,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [assessments, setAssessments] = useState<Assessment[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  const [demo, setDemo] = useState<Config | null>(null);
 
   const load = useCallback(async (c: Config) => {
     const [who, list] = await Promise.all([api<Me>(c, "/v1/me"), api<Assessment[]>(c, "/v1/assessments")]);
@@ -39,10 +41,15 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const c = loadConfig();
-    if (!c) { setReady(true); return; }
-    setCfg(c);
-    load(c).catch((e) => setError(String(e.message ?? e))).finally(() => setReady(true));
+    (async () => {
+      const d = await fetchDemoConfig();
+      setDemo(d);
+      const c = loadConfig() ?? d;
+      if (!c) { setReady(true); return; }
+      setCfg(c);
+      await load(c).catch((e) => setError(String(e.message ?? e)));
+      setReady(true);
+    })();
   }, [load]);
 
   const connect = async (c: Config) => {
@@ -63,7 +70,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <WorkspaceContext.Provider value={{
-      ready, cfg, me, error, assessments, current: assessments.find((a) => a.id === currentId) ?? null,
+      ready, demo, cfg, me, error, assessments, current: assessments.find((a) => a.id === currentId) ?? null,
       select, connect, disconnect, refresh, version,
     }}>
       {children}

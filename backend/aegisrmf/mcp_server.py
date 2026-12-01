@@ -335,6 +335,19 @@ def generate_sar_draft(assessment_id: str, confirm: bool = False) -> dict:
     return _run("generate_sar_draft", f, scope="report:export", confirm=confirm, assessment_id=assessment_id)
 
 
+@mcp.tool(annotations=WRITE)
+def export_oscal_package(assessment_id: str, model: str = "assessment-results", confirm: bool = False) -> dict:
+    """OSCAL JSON export: model = assessment-results or poam. Export - requires confirm=true."""
+    _id(assessment_id, "assessment_id")
+    from .services import oscal
+
+    def f(db, p):
+        if model not in ("assessment-results", "poam"):
+            raise core.Invalid("model must be assessment-results or poam")
+        return oscal.assessment_results(db, p, assessment_id) if model == "assessment-results" else oscal.poam(db, p, assessment_id)
+    return _run("export_oscal_package", f, scope="report:export", confirm=confirm, assessment_id=assessment_id, model=model)
+
+
 @mcp.tool(annotations=READ)
 def generate_executive_report(assessment_id: str) -> dict:
     """Short executive summary: score indicator, blockers, top gaps, POA&M status."""

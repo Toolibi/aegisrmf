@@ -50,23 +50,48 @@ https://github.com/user-attachments/assets/b06b8f7f-100d-4579-9ea9-a3898e5cdb54
 - **Built like a CUI system.** Tenant from credential only, PostgreSQL row-level security (fail closed),
   hash-chained audit log, content-sniffed uploads (malware hook, macro/XXE/zip-bomb rejection),
   prompt-injection screening, and a three-part CUI gate before any AI call (FedRAMP High scope, US data residency, DFARS 7012 terms).
-- **MCP done safely.** 19 tools, read-only default, write/export tools need a scope **and** `confirm=true`,
+- **MCP done safely.** 20 tools, read-only default, write/export tools need a scope **and** `confirm=true`,
   per-key rate limits, every call audited, AI agents cannot record results, review evidence or finalize.
+- **Speaks the formats assessors and agencies use.** OSCAL 1.2 assessment-results and POA&M exports
+  (built with NIST-aligned compliance-trestle models, schema-validated in tests), plus an SPRS-ready
+  summary: score, assessment date, POA&M count and earliest closeout.
+
+### How it compares
+| | AegisRMF | General GRC platforms (e.g. CISO Assistant) | CMMC "score helper" MCP servers |
+|---|---|---|---|
+| CMMC L2 scoring per 32 CFR 170.24 (partial credit, SSP blocker, −203 floor) | ✅ deterministic, traced, regression-tested | framework mapping, no SPRS math | approximate score |
+| POA&M eligibility rules (170.21) enforced | ✅ | tracked, not enforced | ⬜ |
+| AI findings must quote stored evidence verbatim | ✅ validated, drops logged | AI assist without citation checks | ⬜ |
+| Tenant isolation in the database (PostgreSQL RLS, fail closed) | ✅ tested | app-level | n/a (single user) |
+| MCP with scopes, confirm-to-write, audit trail | ✅ | MCP read access | ✅ read-only |
+| OSCAL export | ✅ assessment-results + POA&M | varies | ⬜ |
+| Breadth (ISO 27001, SOC 2, 100+ frameworks) | ⬜ CMMC / 800-171 only | ✅ | ⬜ |
+| Maturity, community, production use | ⬜ portfolio project | ✅ thousands of stars, real deployments | small |
+
+Pick a general GRC platform for many frameworks. AegisRMF is narrower and goes deeper on the CMMC assessment itself.
 
 ## Verification status (honest)
 | Area | Status |
 |---|---|
-| Test suite | **70 tests pass on PostgreSQL 16 with RLS enforced** (non-superuser role); 69 pass + 1 PG-only skip on SQLite |
+| Test suite | **72 pass + 1 PG-only skip on SQLite** (incl. OSCAL schema validation and SPRS summary); the PostgreSQL 16 RLS run is in CI |
 | Vertical slice: tenant → system → catalog → evidence → findings → score → POA&M → SSP → report | ✅ tested end to end (`tests/test_vertical_slice.py`, `tools/demo.py`) |
 | MCP over streamable HTTP with bearer auth (initialize + tools/call) | ✅ tested in-process |
 | Scoring rules human sign-off | ⏳ `review.status = PENDING_HUMAN_REVIEW` until a qualified reviewer approves |
 | Live Azure AI Foundry call (gpt-5-mini, keyless Entra ID auth) | ✅ 2026-11-24: 14/14 model citations passed verbatim validation on synthetic evidence; CUI gate correctly blocked the Global deployment |
 | Next.js dashboard (overview matrix, requirement detail, evidence upload and review, recording results, POA&M board, audit) | ✅ production build passes; driven end to end in headless Chrome against the demo API, desktop + mobile, 0 console errors. Screenshots in `docs/screenshots/` |
+| `docker compose up` quickstart | written; each image is smoke-tested in CI, but the full compose stack has **not been run** here (no Docker daemon) |
 | Azure hosting, Entra ID sign-in for UI, connectors | ⬜ designed, **not built or deployed** (see `docs/05-backlog.md`) |
-| Dockerfile / compose / CI workflow | written, **not executed** here (no Docker daemon / GitHub runner) |
+| CI (SQLite + PostgreSQL tests, gitleaks, SBOM) | ✅ green on GitHub Actions |
+| Container images (`ghcr.io/toolibi/aegisrmf-api`, `-web`) | built and smoke-tested by the `images` workflow on every push to main |
 | Repo stars / issues / advisories in research matrix | not retrieved (GitHub API unavailable) |
 
 ## Quick start
+**Fastest: the whole stack in one command** (Docker; fictional demo data, read-only demo key):
+```bash
+docker compose up        # then open http://localhost:3000   (MCP at http://localhost:8001/mcp)
+```
+
+**From source:**
 ```bash
 cd backend
 pip install -e ".[dev]"

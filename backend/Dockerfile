@@ -7,7 +7,7 @@ COPY aegisrmf ./aegisrmf
 COPY alembic ./alembic
 COPY tools ./tools
 COPY tests/fixtures/synthetic ./tests/fixtures/synthetic
-RUN pip install --no-cache-dir . && chown -R aegis /app
+RUN pip install --no-cache-dir ".[oscal]" && chown -R aegis /app
 USER 10001
 EXPOSE 8000
 ENTRYPOINT ["./docker-entrypoint.sh"]

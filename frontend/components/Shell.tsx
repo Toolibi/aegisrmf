@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useWorkspace } from "./Workspace";
 import { ConnectForm } from "./ConnectForm";
-import { DEMO } from "@/lib/api";
 
 const NAV = [
   { href: "/", label: "Assessment" },
@@ -15,7 +14,7 @@ const NAV = [
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { ready, cfg, me, assessments, current, select, disconnect, error } = useWorkspace();
+  const { ready, demo, cfg, me, assessments, current, select, disconnect, error } = useWorkspace();
   const path = usePathname();
 
   if (!ready) return <div className="p-10 text-steel">Loading workspace…</div>;
@@ -57,7 +56,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       <div className="min-w-0">
-        {DEMO && cfg.apiKey === DEMO.apiKey && (
+        {demo && cfg.apiKey === demo.apiKey && (
           <div role="note" className="bg-navy text-white px-6 py-2 text-[15px]">
             Public demo with a fictional machine shop&apos;s data. It&apos;s read-only here; to upload evidence and record results,{" "}
             <a className="underline underline-offset-2 font-semibold" href="https://github.com/Toolibi/aegisrmf#try-it-with-your-own-documents">run AegisRMF yourself</a>.

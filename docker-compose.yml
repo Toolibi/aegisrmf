@@ -1,0 +1,42 @@
+# One-command local demo:  docker compose up   then open http://localhost:3000
+# Uses the prebuilt images from GitHub (add --build to build from source instead).
+# Everything here is for local evaluation with fictional data. Change every value marked CHANGE before any real use.
+services:
+  db:
+    image: postgres:16
+    environment: { POSTGRES_PASSWORD: local-only-CHANGE, POSTGRES_DB: aegis }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres"], interval: 3s, retries: 20 }
+  api:
+    image: ghcr.io/toolibi/aegisrmf-api:latest
+    build: ./backend
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["8000:8000"]
+    environment:
+      AEGIS_MIGRATION_DATABASE_URL: postgresql+psycopg://postgres:local-only-CHANGE@db:5432/aegis
+      AEGIS_APP_DB_USER: aegis_app
+      AEGIS_APP_DB_PASSWORD: app-local-only-CHANGE
+      AEGIS_DATABASE_URL: postgresql+psycopg://aegis_app:app-local-only-CHANGE@db:5432/aegis
+      AEGIS_KEY_PEPPER: local-only-pepper-CHANGE
+      AEGIS_MANIFEST_KEY: local-only-manifest-CHANGE
+      AEGIS_BOOTSTRAP_TOKEN: local-bootstrap-CHANGE
+      AEGIS_DEMO_VIEWER_KEY: aeg_localdemo_readonlyfictionaldata000000000
+      AEGIS_CORS_ORIGINS: http://localhost:3000
+  mcp:
+    image: ghcr.io/toolibi/aegisrmf-api:latest
+    depends_on: [api]
+    ports: ["8001:8001"]
+    environment:
+      AEGIS_SERVICE: mcp
+      PORT: "8001"
+      AEGIS_DATABASE_URL: postgresql+psycopg://aegis_app:app-local-only-CHANGE@db:5432/aegis
+      AEGIS_KEY_PEPPER: local-only-pepper-CHANGE
+      AEGIS_PUBLIC_URL: http://localhost:8001
+      AEGIS_MCP_ALLOWED_HOSTS: localhost:8001
+  web:
+    image: ghcr.io/toolibi/aegisrmf-web:latest
+    build: ./frontend
+    depends_on: [api]
+    ports: ["3000:3000"]
+    environment:
+      AEGIS_DEMO_API_URL: http://localhost:8000
+      AEGIS_DEMO_KEY: aeg_localdemo_readonlyfictionaldata000000000

@@ -384,6 +384,49 @@ def report(aid: str, format: str = "json", p: Principal = Depends(principal), db
     raise HTTPException(422, "format must be json, md or docx")
 
 
+@app.get("/v1/assessments/{aid}/sprs")
+def sprs_summary(aid: str, cage_codes: str = "", p: Principal = Depends(principal), db: Session = Depends(get_session)):
+    """The fields a contractor enters in SPRS for a CMMC Level 2 / NIST SP 800-171 self-assessment.
+    AegisRMF never submits anything; a person enters these values in SPRS (PIEE) themselves."""
+    p.require("read")
+    from ..models import Assessment, POAM, System
+    from sqlalchemy import select as _sel
+    a = core.get_scoped(db, Assessment, aid, p)
+    if a.framework_id != "cmmc-l2":
+        raise HTTPException(422, "SPRS summary applies to CMMC Level 2 / NIST SP 800-171 assessments")
+    system = core.get_scoped(db, System, a.system_id, p)
+    final = a.status == "FINALIZED"
+    score = core.calculate_score(db, p, a.id, "OFFICIAL" if final else "READINESS")
+    open_poams = [x for x in db.scalars(_sel(POAM).where(POAM.assessment_id == a.id)) if x.status not in ("CLOSED",)]
+    dates = sorted(x.scheduled_completion for x in open_poams if x.scheduled_completion)
+    return {
+        "ready_to_enter": final and score.get("score") is not None and not score.get("errors"),
+        "assessment_standard": "NIST SP 800-171 Rev. 2 (CMMC Level 2, 32 CFR 170.24 scoring)",
+        "assessment_date": (a.finalized_at or a.created_at).date().isoformat(),
+        "assessment_score": score.get("score"),
+        "assessment_scope": system.boundary_description or system.name,
+        "cage_codes": [c.strip() for c in cage_codes.split(",") if c.strip()],
+        "ssp_name": f"{system.name} System Security Plan",
+        "ssp_revision": f"AegisRMF assessment rev {a.revision}",
+        "poam_open_items": len(open_poams),
+        "plan_of_action_completion_date": dates[-1] if dates else None,
+        "score_input_hash": score.get("input_hash"),
+        "notes": ([] if final else ["Assessment is not finalized; this is a readiness preview, not a value to enter in SPRS."])
+                 + score.get("blockers", []),
+    }
+
+
+@app.get("/v1/assessments/{aid}/oscal")
+def oscal_export(aid: str, model: str = "assessment-results", p: Principal = Depends(principal), db: Session = Depends(get_session)):
+    """OSCAL 1.x JSON (validated with compliance-trestle models): assessment-results or poam."""
+    from ..services import oscal
+    if model == "assessment-results":
+        return oscal.assessment_results(db, p, aid)
+    if model == "poam":
+        return oscal.poam(db, p, aid)
+    raise HTTPException(422, "model must be assessment-results or poam")
+
+
 @app.get("/v1/assessments/{aid}/ssp")
 def ssp(aid: str, format: str = "md", p: Principal = Depends(principal), db: Session = Depends(get_session)):
     md = reports.ssp_draft(db, p, aid)

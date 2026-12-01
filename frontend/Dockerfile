@@ -3,13 +3,12 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-ARG NEXT_PUBLIC_DEMO_API_URL=""
-ARG NEXT_PUBLIC_DEMO_KEY=""
-ENV NEXT_PUBLIC_DEMO_API_URL=$NEXT_PUBLIC_DEMO_API_URL NEXT_PUBLIC_DEMO_KEY=$NEXT_PUBLIC_DEMO_KEY NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 FROM node:22-alpine
 WORKDIR /app
+# AEGIS_DEMO_API_URL / AEGIS_DEMO_KEY (optional) turn on the read-only public demo at runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static

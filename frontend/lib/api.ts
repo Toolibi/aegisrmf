@@ -3,18 +3,22 @@
 export type Config = { baseUrl: string; apiKey: string };
 const KEY = "aegisrmf.config";
 
-/** Public read-only demo: baked in at build time. The key only has the "read" scope. */
-export const DEMO: Config | null =
-  process.env.NEXT_PUBLIC_DEMO_API_URL && process.env.NEXT_PUBLIC_DEMO_KEY
-    ? { baseUrl: process.env.NEXT_PUBLIC_DEMO_API_URL, apiKey: process.env.NEXT_PUBLIC_DEMO_KEY }
-    : null;
+/** Public read-only demo settings, served at runtime by /api/demo-config (null when not a demo). */
+export async function fetchDemoConfig(): Promise<Config | null> {
+  try {
+    const r = await fetch("/api/demo-config", { cache: "no-store" });
+    return r.ok ? ((await r.json()) as Config | null) : null;
+  } catch {
+    return null;
+  }
+}
 
 export function loadConfig(): Config | null {
   try {
     const raw = window.localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as Config) : DEMO;
+    return raw ? (JSON.parse(raw) as Config) : null;
   } catch {
-    return DEMO;
+    return null;
   }
 }
 

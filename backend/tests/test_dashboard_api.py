@@ -36,3 +36,12 @@ def test_partial_condition_can_be_cleared(client, tenant):
     r = client.put(url, headers=H(k), json={"partial_condition": "", "implementation_statement": "x"})
     assert r.status_code == 200 and r.json()["partial_condition"] is None
     assert client.put(url, headers=H(k), json={"partial_condition": "bogus"}).status_code == 422
+
+
+def test_sprs_summary(client, tenant):
+    k, _ = tenant("sprs")
+    s = client.post("/v1/systems", headers=H(k), json={"name": "enclave", "boundary": "Engineering VLAN"}).json()
+    a = client.post("/v1/assessments", headers=H(k), json={"system_id": s["id"]}).json()
+    r = client.get(f"/v1/assessments/{a['id']}/sprs?cage_codes=1ABC2, 3DEF4", headers=H(k)).json()
+    assert r["ready_to_enter"] is False and r["assessment_score"] == -203 and r["cage_codes"] == ["1ABC2", "3DEF4"]
+    assert any("not finalized" in n for n in r["notes"]) and r["assessment_scope"] == "Engineering VLAN"

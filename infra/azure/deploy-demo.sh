@@ -4,7 +4,7 @@
 #   git clone https://github.com/Toolibi/aegisrmf && bash aegisrmf/infra/azure/deploy-demo.sh
 #
 # Creates, in one resource group:
-#   - Azure Container Registry (Basic) and cloud builds of the API and dashboard images
+#   (images come prebuilt from GitHub: ghcr.io/toolibi/aegisrmf-api and -web, built and smoke-tested by CI)
 #   - Azure Database for PostgreSQL Flexible Server (Burstable B1ms), migrations + row-level security
 #   - Container Apps environment with three apps: api, mcp (streamable HTTP) and web (dashboard)
 # The demo tenant holds only fictional data and is served with a read-only key.
@@ -15,7 +15,8 @@ set -euo pipefail
 RG="${RG:-aegisrmf-demo}"
 LOC="${LOC:-westus3}"
 SUFFIX="${SUFFIX:-$(openssl rand -hex 3)}"
-ACR="aegisrmf${SUFFIX}"
+API_IMAGE="${API_IMAGE:-ghcr.io/toolibi/aegisrmf-api:latest}"
+WEB_IMAGE="${WEB_IMAGE:-ghcr.io/toolibi/aegisrmf-web:latest}"
 PG="aegisrmf-pg-${SUFFIX}"
 ENV="aegisrmf-env"
 SRC="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -35,24 +36,20 @@ else
   DEMO_KEY="aeg_demo0public_$(openssl rand -hex 24)"
   umask 077
   cat > "$STATE" <<EOF
-RG=$RG; LOC=$LOC; SUFFIX=$SUFFIX; ACR=$ACR; PG=$PG
+RG=$RG; LOC=$LOC; SUFFIX=$SUFFIX; PG=$PG
 PG_ADMIN_PW=$PG_ADMIN_PW; APP_DB_PW=$APP_DB_PW; PEPPER=$PEPPER; MANIFEST_KEY=$MANIFEST_KEY; DEMO_KEY=$DEMO_KEY
 EOF
 fi
 
 say "Subscription: $(az account show --query name -o tsv)  Region: $LOC  Group: $RG"
-for ns in Microsoft.App Microsoft.OperationalInsights Microsoft.ContainerRegistry Microsoft.DBforPostgreSQL; do
+for ns in Microsoft.App Microsoft.OperationalInsights Microsoft.DBforPostgreSQL; do
   az provider register -n "$ns" --wait -o none
 done
 az extension add -n containerapp --upgrade -y -o none 2>/dev/null || true
 az group create -n "$RG" -l "$LOC" -o none
 
-say "Container registry and image builds (runs in Azure, no local Docker needed)"
-az acr show -n "$ACR" -o none 2>/dev/null || az acr create -g "$RG" -n "$ACR" --sku Basic --admin-enabled true -o none
-az acr build -r "$ACR" -t aegis-api:v1 "$SRC/backend" -o none
-ACR_SERVER="$(az acr show -n "$ACR" --query loginServer -o tsv)"
-ACR_USER="$(az acr credential show -n "$ACR" --query username -o tsv)"
-ACR_PW="$(az acr credential show -n "$ACR" --query 'passwords[0].value' -o tsv)"
+# Free-trial subscriptions can't run ACR Tasks, so no registry here; remove one left by an older version of this script.
+for old in $(az acr list -g "$RG" --query "[].name" -o tsv 2>/dev/null); do az acr delete -g "$RG" -n "$old" --yes -o none; done
 
 say "PostgreSQL Flexible Server (takes 5-10 minutes)"
 if ! az postgres flexible-server show -g "$RG" -n "$PG" -o none 2>/dev/null; then
@@ -82,7 +79,6 @@ upsert() {  # name, target port, extra args...
     az containerapp update -g "$RG" -n "$name" "${args[@]}" -o none
   else
     az containerapp create -g "$RG" -n "$name" --environment "$ENV" --ingress external --target-port "$port" \
-      --registry-server "$ACR_SERVER" --registry-username "$ACR_USER" --registry-password "$ACR_PW" \
       --cpu 0.5 --memory 1.0Gi --min-replicas 1 --max-replicas 2 "$@" -o none
   fi
 }
@@ -93,7 +89,7 @@ say "API app (runs migrations, creates the app database role, seeds the fictiona
 if az containerapp show -g "$RG" -n aegis-api -o none 2>/dev/null; then
   az containerapp secret set -g "$RG" -n aegis-api --secrets "${COMMON_SECRETS[@]}" migurl="$MIG_URL" apppw="$APP_DB_PW" demokey="$DEMO_KEY" -o none
 fi
-upsert aegis-api 8000 --image "$ACR_SERVER/aegis-api:v1" \
+upsert aegis-api 8000 --image "$API_IMAGE" \
   --secrets "${COMMON_SECRETS[@]}" migurl="$MIG_URL" apppw="$APP_DB_PW" demokey="$DEMO_KEY" \
   --env-vars "${COMMON_ENV[@]}" AEGIS_MIGRATION_DATABASE_URL=secretref:migurl AEGIS_APP_DB_USER=aegis_app \
     AEGIS_APP_DB_PASSWORD=secretref:apppw AEGIS_DEMO_VIEWER_KEY=secretref:demokey AEGIS_CORS_ORIGINS="https://${WEB_HOST}"
@@ -102,14 +98,12 @@ say "MCP app (streamable HTTP, bearer auth, host-pinned)"
 if az containerapp show -g "$RG" -n aegis-mcp -o none 2>/dev/null; then
   az containerapp secret set -g "$RG" -n aegis-mcp --secrets "${COMMON_SECRETS[@]}" -o none
 fi
-upsert aegis-mcp 8001 --image "$ACR_SERVER/aegis-api:v1" --secrets "${COMMON_SECRETS[@]}" \
+upsert aegis-mcp 8001 --image "$API_IMAGE" --secrets "${COMMON_SECRETS[@]}" \
   --env-vars "${COMMON_ENV[@]}" AEGIS_SERVICE=mcp PORT=8001 AEGIS_PUBLIC_URL="https://${MCP_HOST}" \
     AEGIS_MCP_ALLOWED_HOSTS="${MCP_HOST}" AEGIS_MCP_RATE_PER_MIN=60
 
-say "Dashboard image (demo API address and read-only key baked in) and web app"
-az acr build -r "$ACR" -t aegis-web:v1 "$SRC/frontend" \
-  --build-arg NEXT_PUBLIC_DEMO_API_URL="https://${API_HOST}" --build-arg NEXT_PUBLIC_DEMO_KEY="$DEMO_KEY" -o none
-upsert aegis-web 3000 --image "$ACR_SERVER/aegis-web:v1"
+say "Dashboard (read-only demo settings passed at runtime)"
+upsert aegis-web 3000 --image "$WEB_IMAGE" --env-vars AEGIS_DEMO_API_URL="https://${API_HOST}" AEGIS_DEMO_KEY="$DEMO_KEY"
 
 say "Checking the API"
 for i in $(seq 1 30); do
