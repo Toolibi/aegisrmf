@@ -53,10 +53,19 @@ for old in $(az acr list -g "$RG" --query "[].name" -o tsv 2>/dev/null); do az a
 
 say "PostgreSQL Flexible Server (takes 5-10 minutes)"
 if ! az postgres flexible-server show -g "$RG" -n "$PG" -o none 2>/dev/null; then
-  az postgres flexible-server create -g "$RG" -n "$PG" -l "$LOC" --tier Burstable --sku-name Standard_B1ms \
-    --storage-size 32 --version 16 --admin-user aegisadmin --admin-password "$PG_ADMIN_PW" \
-    --public-access 0.0.0.0 --yes -o none
+  # Small (B1ms) servers aren't offered in every region on every subscription: try a few, keep the first that works.
+  for R in $LOC ${PG_FALLBACK_REGIONS:-eastus2 centralus eastus westus2 southcentralus northcentralus}; do
+    if az postgres flexible-server create -g "$RG" -n "$PG" -l "$R" --tier Burstable --sku-name Standard_B1ms \
+        --storage-size 32 --version 16 --admin-user aegisadmin --admin-password "$PG_ADMIN_PW" \
+        --public-access 0.0.0.0 --yes -o none; then
+      PG_LOC="$R"; break
+    fi
+    say "Not available in $R, trying the next region"
+  done
+  [ -n "${PG_LOC:-}" ] || { echo "No region accepted a B1ms PostgreSQL server"; exit 1; }
 fi
+PG_LOC="$(az postgres flexible-server show -g "$RG" -n "$PG" --query location -o tsv | tr -d ' ' | tr 'A-Z' 'a-z')"
+say "PostgreSQL is in $PG_LOC; the apps go in the same region"
 az postgres flexible-server db show -g "$RG" -s "$PG" -d aegis -o none 2>/dev/null \
   || az postgres flexible-server db create -g "$RG" -s "$PG" -d aegis -o none
 PG_HOST="$(az postgres flexible-server show -g "$RG" -n "$PG" --query fullyQualifiedDomainName -o tsv)"
@@ -64,7 +73,7 @@ MIG_URL="postgresql+psycopg://aegisadmin:${PG_ADMIN_PW}@${PG_HOST}:5432/aegis?ss
 APP_URL="postgresql+psycopg://aegis_app:${APP_DB_PW}@${PG_HOST}:5432/aegis?sslmode=require"
 
 say "Container Apps environment"
-az containerapp env show -g "$RG" -n "$ENV" -o none 2>/dev/null || az containerapp env create -g "$RG" -n "$ENV" -l "$LOC" -o none
+az containerapp env show -g "$RG" -n "$ENV" -o none 2>/dev/null || az containerapp env create -g "$RG" -n "$ENV" -l "$PG_LOC" -o none
 DOMAIN="$(az containerapp env show -g "$RG" -n "$ENV" --query properties.defaultDomain -o tsv)"
 API_HOST="aegis-api.${DOMAIN}"; MCP_HOST="aegis-mcp.${DOMAIN}"; WEB_HOST="aegis-web.${DOMAIN}"
 
