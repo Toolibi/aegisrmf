@@ -73,6 +73,21 @@ def issue_key(db: Session, user: User, scopes: set[str] | None = None, label: st
     return f"aeg_{prefix}_{secret}"
 
 
+def install_known_key(db: Session, user: User, key: str, scopes: set[str], label: str = "") -> None:
+    """Register a pre-generated key (e.g. the public read-only demo key). Same storage as issue_key."""
+    parts = key.split("_", 2)
+    if len(parts) != 3 or parts[0] != "aeg" or len(parts[2]) < 24:
+        raise ValueError("key must look like aeg_<prefix>_<secret of 24+ chars>")
+    if not set(scopes) <= ROLE_SCOPES[user.role]:
+        raise Forbidden("scopes not allowed for role")
+    existing = db.scalar(select(ApiKey).where(ApiKey.prefix == parts[1]))
+    if existing:
+        return
+    db.add(ApiKey(tenant_id=user.tenant_id, prefix=parts[1], secret_hash=_hash(parts[2]), user_id=user.id,
+                  scopes=sorted(scopes), label=label))
+    db.flush()
+
+
 def verify_bearer(db: Session, token: str | None, channel: str = "api") -> Principal:
     if not token:
         raise AuthError("missing credentials")

@@ -1,4 +1,4 @@
-# Not built in the authoring environment (no Docker daemon available); see README "Verification status".
+# Superseded by backend/Dockerfile and frontend/Dockerfile.
 FROM python:3.12-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 RUN useradd --create-home --uid 10001 aegis

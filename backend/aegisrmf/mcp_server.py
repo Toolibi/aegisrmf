@@ -361,7 +361,13 @@ def http_app():
                                      resource_server_url=_resource_url(), required_scopes=["read"],
                                      validate_token_resource=True)
     mcp._token_verifier = ApiKeyVerifier()  # noqa: SLF001
-    return mcp.streamable_http_app(host=os.getenv("AEGIS_MCP_HOST", "127.0.0.1"))
+    hosts = [h.strip() for h in os.getenv("AEGIS_MCP_ALLOWED_HOSTS", "").split(",") if h.strip()]
+    security = None
+    if hosts:  # public deployment: DNS-rebinding protection pinned to the real hostname(s)
+        from mcp.server.transport_security import TransportSecuritySettings
+        security = TransportSecuritySettings(enable_dns_rebinding_protection=True, allowed_hosts=hosts,
+                                             allowed_origins=[f"https://{h}" for h in hosts])
+    return mcp.streamable_http_app(host=os.getenv("AEGIS_MCP_HOST", "127.0.0.1"), transport_security=security)
 
 
 def main():

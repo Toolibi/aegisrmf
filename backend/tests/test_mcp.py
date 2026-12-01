@@ -124,3 +124,17 @@ def test_streamable_http_requires_bearer(client, tenant):
         r = c.post("/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "tools/call",
                                  "params": {"name": "list_frameworks", "arguments": {}}}, headers=sess)
         assert r.status_code == 200 and "cmmc-l2" in r.text, r.text[:500]
+
+
+def test_public_host_pinning(client, tenant, monkeypatch):
+    from starlette.testclient import TestClient
+    k, _ = tenant("hostpin")
+    monkeypatch.setenv("AEGIS_MCP_ALLOWED_HOSTS", "mcp.example.com")
+    monkeypatch.setenv("AEGIS_PUBLIC_URL", "https://mcp.example.com")
+    init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}}
+    hdr = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json", **H(k)}
+    with TestClient(M.http_app(), base_url="https://mcp.example.com") as c:
+        assert c.post("/mcp", json=init, headers=hdr).status_code == 200
+    with TestClient(M.http_app(), base_url="https://evil.example.net") as c:
+        assert c.post("/mcp", json=init, headers=hdr).status_code in (400, 421)
