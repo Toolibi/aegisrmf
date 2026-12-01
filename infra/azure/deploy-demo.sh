@@ -54,11 +54,13 @@ for old in $(az acr list -g "$RG" --query "[].name" -o tsv 2>/dev/null); do az a
 say "PostgreSQL Flexible Server (takes 5-10 minutes)"
 if ! az postgres flexible-server show -g "$RG" -n "$PG" -o none 2>/dev/null; then
   # Small (B1ms) servers aren't offered in every region on every subscription: try a few, keep the first that works.
+  # A failed create keeps its name reserved for a while, so each region attempt gets its own server name.
   for R in $LOC ${PG_FALLBACK_REGIONS:-eastus2 centralus eastus westus2 southcentralus northcentralus}; do
+    PG="aegisrmf-pg-${SUFFIX}-${R}"
     if az postgres flexible-server create -g "$RG" -n "$PG" -l "$R" --tier Burstable --sku-name Standard_B1ms \
         --storage-size 32 --version 16 --admin-user aegisadmin --admin-password "$PG_ADMIN_PW" \
         --public-access 0.0.0.0 --yes -o none; then
-      PG_LOC="$R"; break
+      PG_LOC="$R"; echo "PG=$PG" >> "$STATE"; break
     fi
     say "Not available in $R, trying the next region"
   done
