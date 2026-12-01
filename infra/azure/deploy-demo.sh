@@ -66,8 +66,8 @@ if ! az postgres flexible-server show -g "$RG" -n "$PG" -o none 2>/dev/null; the
 fi
 PG_LOC="$(az postgres flexible-server show -g "$RG" -n "$PG" --query location -o tsv | tr -d ' ' | tr 'A-Z' 'a-z')"
 say "PostgreSQL is in $PG_LOC; the apps go in the same region"
-az postgres flexible-server db show -g "$RG" -s "$PG" -d aegis -o none 2>/dev/null \
-  || az postgres flexible-server db create -g "$RG" -s "$PG" -d aegis -o none
+az postgres flexible-server db show --resource-group "$RG" --server-name "$PG" --database-name aegis -o none 2>/dev/null \
+  || az postgres flexible-server db create --resource-group "$RG" --server-name "$PG" --name aegis -o none
 PG_HOST="$(az postgres flexible-server show -g "$RG" -n "$PG" --query fullyQualifiedDomainName -o tsv)"
 MIG_URL="postgresql+psycopg://aegisadmin:${PG_ADMIN_PW}@${PG_HOST}:5432/aegis?sslmode=require"
 APP_URL="postgresql+psycopg://aegis_app:${APP_DB_PW}@${PG_HOST}:5432/aegis?sslmode=require"
