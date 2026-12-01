@@ -11,6 +11,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { name: api, context: backend, port: 8000, probe: /healthz }
@@ -28,9 +29,9 @@ jobs:
           tags: aegisrmf-${{ matrix.name }}:test
       - name: Smoke test the image
         run: |
-          docker run -d --name t -p ${{ matrix.port }}:${{ matrix.port }} -e AEGIS_BOOTSTRAP_TOKEN=ci aegisrmf-${{ matrix.name }}:test
+          docker run -d --name smoke-${{ matrix.name }} -p ${{ matrix.port }}:${{ matrix.port }} -e AEGIS_BOOTSTRAP_TOKEN=ci aegisrmf-${{ matrix.name }}:test
           for i in $(seq 1 30); do curl -fsS http://localhost:${{ matrix.port }}${{ matrix.probe }} && exit 0; sleep 2; done
-          docker logs t; exit 1
+          docker logs smoke-${{ matrix.name }}; exit 1
       - name: Push
         uses: docker/build-push-action@v6
         with:
