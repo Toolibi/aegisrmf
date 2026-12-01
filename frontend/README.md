@@ -14,5 +14,5 @@ cd ../frontend && npm install && npm run dev                # http://localhost:3
 
 Screens: assessment overview (110-requirement matrix sized by point value + score with trace),
 requirement detail (objectives, AI suggestions fenced in dashed violet, citations, implementation statement),
-evidence review (accept/reject AI-proposed links grouped by evidence line), POA&M board (170.21 eligibility
+evidence (upload files, then accept/reject AI-proposed links grouped by evidence line); recording a result per objective and the implementation statement on each requirement, POA&M board (170.21 eligibility
 on every card), audit trail (hash-chain verification).

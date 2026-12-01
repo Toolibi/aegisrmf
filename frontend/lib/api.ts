@@ -42,6 +42,19 @@ export async function api<T>(cfg: Config, path: string, init?: RequestInit): Pro
   return res.json() as Promise<T>;
 }
 
+/** Multipart upload: the browser sets the boundary, so no Content-Type header here. */
+export async function apiUpload<T>(cfg: Config, path: string, form: FormData): Promise<T> {
+  const res = await fetch(cfg.baseUrl.replace(/\/$/, "") + path, {
+    method: "POST", body: form, headers: { Authorization: `Bearer ${cfg.apiKey}` },
+  });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { detail = (await res.json()).detail ?? detail; } catch {}
+    throw new ApiError(res.status, typeof detail === "string" ? detail : JSON.stringify(detail));
+  }
+  return res.json() as Promise<T>;
+}
+
 export type Status = "MET" | "NOT_MET" | "NOT_APPLICABLE" | "NOT_ASSESSED" | "INSUFFICIENT_EVIDENCE";
 
 export const STATUS_LABEL: Record<Status, string> = {
@@ -53,8 +66,13 @@ export const STATUS_LABEL: Record<Status, string> = {
 };
 
 export type Me = { tenant: string; user: string; role: string; scopes: string[] };
+
+/** Recording results needs a human with both scopes; AI agents never can. */
+export function canDetermine(me: Me | null) {
+  return !!me && me.role !== "agent" && me.scopes.includes("assessment:write") && me.scopes.includes("findings:review");
+}
 export type Assessment = {
-  id: string; title: string; status: string; revision: number; kind: string;
+  id: string; title: string; status: string; revision: number; kind: string; system_id: string;
   framework_id: string; framework_version: string; system_name: string;
 };
 export type Requirement = {

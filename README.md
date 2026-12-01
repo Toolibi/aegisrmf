@@ -56,12 +56,12 @@ https://github.com/user-attachments/assets/b06b8f7f-100d-4579-9ea9-a3898e5cdb54
 ## Verification status (honest)
 | Area | Status |
 |---|---|
-| Test suite | **69 tests pass on PostgreSQL 16 with RLS enforced** (non-superuser role); 68 pass + 1 PG-only skip on SQLite |
+| Test suite | **70 tests pass on PostgreSQL 16 with RLS enforced** (non-superuser role); 69 pass + 1 PG-only skip on SQLite |
 | Vertical slice: tenant → system → catalog → evidence → findings → score → POA&M → SSP → report | ✅ tested end to end (`tests/test_vertical_slice.py`, `tools/demo.py`) |
 | MCP over streamable HTTP with bearer auth (initialize + tools/call) | ✅ tested in-process |
 | Scoring rules human sign-off | ⏳ `review.status = PENDING_HUMAN_REVIEW` until a qualified reviewer approves |
 | Live Azure AI Foundry call (gpt-5-mini, keyless Entra ID auth) | ✅ 2026-11-24: 14/14 model citations passed verbatim validation on synthetic evidence; CUI gate correctly blocked the Global deployment |
-| Next.js dashboard (overview matrix, requirement detail, evidence review, POA&M board, audit) | ✅ production build passes; driven end to end in headless Chrome against the demo API, desktop + mobile, 0 console errors. Screenshots in `docs/screenshots/` |
+| Next.js dashboard (overview matrix, requirement detail, evidence upload and review, recording results, POA&M board, audit) | ✅ production build passes; driven end to end in headless Chrome against the demo API, desktop + mobile, 0 console errors. Screenshots in `docs/screenshots/` |
 | Azure hosting, Entra ID sign-in for UI, connectors | ⬜ designed, **not built or deployed** (see `docs/05-backlog.md`) |
 | Dockerfile / compose / CI workflow | written, **not executed** here (no Docker daemon / GitHub runner) |
 | Repo stars / issues / advisories in research matrix | not retrieved (GitHub API unavailable) |

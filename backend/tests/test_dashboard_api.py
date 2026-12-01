@@ -25,3 +25,14 @@ def test_dashboard_endpoints_and_isolation(client, tenant):
     assert client.get("/v1/assessments", headers=H(other)).json() == []
     for url in (f"/v1/assessments/{a['id']}/requirements", f"/v1/assessments/{a['id']}/findings"):
         assert client.get(url, headers=H(other)).status_code == 404
+
+
+def test_partial_condition_can_be_cleared(client, tenant):
+    k, _ = tenant("partial")
+    s = client.post("/v1/systems", headers=H(k), json={"name": "s"}).json()
+    a = client.post("/v1/assessments", headers=H(k), json={"system_id": s["id"]}).json()
+    url = f"/v1/assessments/{a['id']}/requirements/3.5.3"
+    assert client.put(url, headers=H(k), json={"partial_condition": "mfa_remote_and_privileged_only"}).json()["partial_condition"]
+    r = client.put(url, headers=H(k), json={"partial_condition": "", "implementation_statement": "x"})
+    assert r.status_code == 200 and r.json()["partial_condition"] is None
+    assert client.put(url, headers=H(k), json={"partial_condition": "bogus"}).status_code == 422

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useApi, useWorkspace } from "@/components/Workspace";
 import { AiLabel, Empty } from "@/components/Status";
+import { UploadPanel } from "@/components/UploadPanel";
 import { api, Link as EvLink, Requirement } from "@/lib/api";
 
 export default function EvidenceReview() {
@@ -42,9 +43,9 @@ export default function EvidenceReview() {
   return (
     <div className="grid gap-5 max-w-[920px]">
       <header>
-        <h1 className="text-[26px] font-bold">Evidence review</h1>
+        <h1 className="text-[26px] font-bold">Evidence</h1>
         <p className="mt-1 text-steel max-w-[70ch] leading-relaxed">
-          Each card is a link the analyzer proposed between an evidence line and an assessment objective. The quote was checked word for word against the stored file. Accept only links that actually support the objective.
+          Add documents and exports, then review what the analyzer proposes. Each card below is one evidence line, quoted exactly from the stored file, with the objectives it may support. Accept only links that actually support the objective.
         </p>
         {!canReview && <p className="mt-2 text-insufficient">Your role can view proposals but not accept or reject them.</p>}
         {err && <p role="alert" className="mt-2 text-notmet">{err}</p>}
@@ -52,7 +53,8 @@ export default function EvidenceReview() {
       {Object.keys(done).length > 0 && (
         <p className="text-steel">{Object.keys(done).length} reviewed this session. <button className="text-navy underline" onClick={() => { setDone({}); refresh(); }}>Refresh the list</button></p>
       )}
-      {links.data && pending.length === 0 && <Empty title="Nothing waiting for review">Run evidence analysis on the assessment to get new proposals.</Empty>}
+      <UploadPanel onDone={() => setDone({})} />
+      {links.data && pending.length === 0 && <Empty title="Nothing waiting for review">Add evidence above, and the analyzer will propose links here.</Empty>}
       {groups.length > 0 && (
         <p className="text-steel">{pending.length} proposed links on {groups.length} evidence lines, strongest first.</p>
       )}

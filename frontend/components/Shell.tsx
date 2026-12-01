@@ -8,7 +8,7 @@ import { ConnectForm } from "./ConnectForm";
 const NAV = [
   { href: "/", label: "Assessment" },
   { href: "/requirements", label: "Requirements" },
-  { href: "/evidence", label: "Evidence review" },
+  { href: "/evidence", label: "Evidence" },
   { href: "/poam", label: "POA&M" },
   { href: "/audit", label: "Audit trail" },
 ];

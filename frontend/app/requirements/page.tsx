@@ -4,6 +4,7 @@ import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApi, useWorkspace } from "@/components/Workspace";
 import { AiLabel, Empty, StatusBadge } from "@/components/Status";
+import { RecordResult, RequirementEditor } from "@/components/Determine";
 import { Finding, Link as EvLink, Requirement, Status } from "@/lib/api";
 
 export default function Page() {
@@ -85,6 +86,8 @@ function Detail({ r, assessmentId }: { r: Requirement; assessmentId: string }) {
                   <p className="max-w-[64ch]"><span className="font-semibold">{o.id}</span> {o.text}</p>
                   <StatusBadge status={o.status} />
                 </div>
+                <RecordResult key={`${o.id}-${o.status}`} objectiveId={o.id} status={o.status}
+                  acceptedLinkIds={mine.filter((l) => l.objective_id === o.id && l.status === "ACCEPTED").map((l) => l.id)} />
                 {f && f.proposed_status !== "NOT_ASSESSED" && (
                   <div className="ai-fence rounded px-3 py-2 text-[15px]">
                     <AiLabel /> <span className="ml-1">suggests {f.proposed_status.replaceAll("_", " ").toLowerCase()}</span>
@@ -117,7 +120,9 @@ function Detail({ r, assessmentId }: { r: Requirement; assessmentId: string }) {
 
       <section aria-labelledby="impl-h">
         <h2 id="impl-h" className="font-bold mb-2">Implementation statement</h2>
-        <p className={r.implementation_statement ? "max-w-[72ch]" : "text-steel"}>{r.implementation_statement ?? "Not provided. The SSP draft will show this gap."}</p>
+        <p className={r.implementation_statement ? "max-w-[72ch] mb-3" : "text-steel mb-3"}>{r.implementation_statement ?? "Not provided. The SSP draft will show this gap."}</p>
+        <RequirementEditor key={r.key + (r.implementation_statement ?? "") + (r.partial_condition ?? "")} reqKey={r.key}
+          statement={r.implementation_statement} partial={r.partial_condition} />
       </section>
     </article>
   );

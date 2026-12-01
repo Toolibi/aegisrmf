@@ -176,7 +176,7 @@ def set_requirement_condition(db: Session, p: Principal, assessment_id: str, req
     _editable(a)
     if requirement_id not in catalog.load(a.framework_id, a.framework_version)["_index"]:
         raise Invalid("unknown requirement")
-    if partial_condition is not None:
+    if partial_condition:  # "" or None clears / leaves unchanged; a value must be the permitted one
         p.require("findings:review")
         v = cmmc.load_rules()["point_values"].get(requirement_id)
         if not (isinstance(v, dict) and v["partial_condition"] == partial_condition):

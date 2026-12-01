@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { useApi, useWorkspace } from "@/components/Workspace";
+import { api } from "@/lib/api";
 import { Empty } from "@/components/Status";
 import { Poam } from "@/lib/api";
 
@@ -12,9 +14,18 @@ const COLUMNS: { key: string[]; label: string }[] = [
 ];
 
 export default function PoamBoard() {
-  const { current } = useWorkspace();
+  const { current, cfg, me, refresh } = useWorkspace();
   const poams = useApi<Poam[]>(current ? `/v1/assessments/${current.id}/poams` : null);
-  if (!current) return <Empty title="No assessment selected" />;
+  const [msg, setMsg] = useState<string | null>(null);
+  if (!current || !cfg) return <Empty title="No assessment selected" />;
+  const generate = async () => {
+    setMsg(null);
+    try {
+      const made = await api<Poam[]>(cfg, `/v1/assessments/${current.id}/poams/generate`, { method: "POST" });
+      setMsg(made.length ? `Created ${made.length} POA&M item${made.length > 1 ? "s" : ""} from requirements marked not met.` : "No new POA&M items: every requirement marked not met already has one.");
+      refresh();
+    } catch (x) { setMsg(x instanceof Error ? x.message : String(x)); }
+  };
   const today = new Date().toISOString().slice(0, 10);
   return (
     <div className="grid gap-5">
@@ -23,8 +34,12 @@ export default function PoamBoard() {
         <p className="mt-1 text-steel max-w-[72ch] leading-relaxed">
           Each item is checked against 32 CFR 170.21. Items marked not permitted must be fixed before a conditional status is possible; accepting the risk does not count as met.
         </p>
+        {me?.scopes.includes("poam:write") && current.framework_id === "cmmc-l2" && (
+          <button onClick={generate} className="mt-3 rounded bg-navy px-4 py-2 font-semibold text-white">Create POA&amp;M items from gaps</button>
+        )}
+        {msg && <p className="mt-2" aria-live="polite">{msg}</p>}
       </header>
-      {poams.data && poams.data.length === 0 && <Empty title="No POA&M items">Generate them from requirements marked not met.</Empty>}
+      {poams.data && poams.data.length === 0 && <Empty title="No POA&M items yet">Mark requirements not met, then create items from those gaps.</Empty>}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4 items-start">
         {COLUMNS.map((c) => {
           const items = (poams.data ?? []).filter((p) => c.key.includes(p.status));
