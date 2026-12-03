@@ -27,12 +27,19 @@ def main():
     eng = create_engine(url, isolation_level="AUTOCOMMIT")
     with eng.connect() as c:
         exists = c.execute(text("SELECT 1 FROM pg_roles WHERE rolname=:u"), {"u": user}).scalar()
-        q = "ALTER" if exists else "CREATE"
         from psycopg import sql  # DDL can't take bind parameters; compose a safely quoted literal
-        stmt = sql.SQL(q + " ROLE {} LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD {}").format(sql.Identifier(user), sql.Literal(pw))
+        if exists:
+            # Managed PostgreSQL admins (e.g. Azure Flexible Server) aren't superusers and may not touch the
+            # SUPERUSER/BYPASSRLS attributes, so on re-runs only rotate the password, then verify the attributes.
+            stmt = sql.SQL("ALTER ROLE {} LOGIN PASSWORD {}").format(sql.Identifier(user), sql.Literal(pw))
+        else:
+            stmt = sql.SQL("CREATE ROLE {} LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD {}").format(sql.Identifier(user), sql.Literal(pw))
         raw = c.connection.dbapi_connection
         with raw.cursor() as cur:
             cur.execute(stmt)
+        su, bypass = c.execute(text("SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname=:u"), {"u": user}).one()
+        if su or bypass:
+            raise SystemExit(f"app role {user} can bypass row-level security (superuser={su}, bypassrls={bypass}); refusing to start")
         c.execute(text(f"GRANT USAGE ON SCHEMA public TO {user}"))
         c.execute(text(f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {user}"))
         c.execute(text(f"REVOKE UPDATE, DELETE ON audit_events FROM {user}"))
