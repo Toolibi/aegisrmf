@@ -16,6 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 SYN = ROOT / "tests" / "fixtures" / "synthetic"
 SLUG = "northwind"
+# Fictional collection dates (days before today) so the demo shows evidence freshness at work:
+# the Conditional Access export is past its 90-day window, the Defender export is about to be.
+COLLECTED_DAYS_AGO = {"entra_conditional_access_export.json": 104, "defender_endpoint_status.csv": 80}
 
 
 def build(c, H) -> dict:
@@ -27,9 +30,12 @@ def build(c, H) -> dict:
                    ("NW-CNC-PC1 (CNC controller)", "SPECIALIZED_ASSET")]:
         c.post(f"/v1/systems/{s['id']}/assets", headers=H, json={"name": n, "category": cat})
     a = c.post("/v1/assessments", headers=H, json={"system_id": s["id"], "title": "Q4 readiness review"}).json()
+    from datetime import date, timedelta
     for f in sorted(SYN.glob("*")):
         if f.name != "README.md":
-            c.post(f"/v1/systems/{s['id']}/evidence", headers=H, files={"file": (f.name, f.read_bytes())})
+            ago = COLLECTED_DAYS_AGO.get(f.name)
+            data = {"collected_at": (date.today() - timedelta(days=ago)).isoformat()} if ago else {}
+            c.post(f"/v1/systems/{s['id']}/evidence", headers=H, data=data, files={"file": (f.name, f.read_bytes())})
     an = c.post(f"/v1/assessments/{a['id']}/analyze", headers=H).json()
     links = c.get(f"/v1/assessments/{a['id']}/evidence-links", headers=H).json()
     accepted = {}

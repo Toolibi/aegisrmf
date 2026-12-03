@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useApi, useWorkspace } from "@/components/Workspace";
 import { Empty, Legend, StatusBadge } from "@/components/Status";
+import { FreshnessCallout } from "@/components/Freshness";
 import { Requirement, Score, STATUS_LABEL } from "@/lib/api";
 
 const INDICATOR: Record<string, string> = {
@@ -23,6 +24,7 @@ export default function Overview() {
 
   return (
     <div className="grid gap-8">
+      <FreshnessCallout assessmentId={current.id} />
       <section aria-labelledby="matrix-h" className="grid gap-8 xl:grid-cols-[1fr_340px] items-start">
         <div className="rounded-lg border border-line bg-panel p-6">
           <div className="flex flex-wrap items-end justify-between gap-3 mb-5">

@@ -3,14 +3,14 @@ functions, so authorization, tenant scoping and audit logging happen in one plac
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import catalog
 from ..evidence import analyzer as an
-from ..evidence import extract, ingest, injection
+from ..evidence import extract, freshness, ingest, injection
 from ..models import (ASSET_CATEGORIES, POAM, POAM_STATES, Approval, Assessment, Asset, EvidenceArtifact,
                       EvidenceChunk, EvidenceLink, Finding, Milestone, ObjectiveResult, POAMHistory,
                       RequirementCondition, ScoreSnapshot, System, Tenant, User)
@@ -274,11 +274,23 @@ def reopen_assessment(db: Session, p: Principal, assessment_id: str, reason: str
 
 # ---------------------------------------------------------------- evidence
 def upload_evidence(db: Session, p: Principal, system_id: str, filename: str, data: bytes,
-                    classification: str = "INTERNAL", store: ingest.BlobStore | None = None) -> EvidenceArtifact:
+                    classification: str = "INTERNAL", store: ingest.BlobStore | None = None,
+                    collected_at: datetime | None = None, max_age_days: int | None = None) -> EvidenceArtifact:
+    """collected_at: when the export/screenshot was taken (defaults to now). max_age_days: how long it
+    stays current; if omitted, the default window for the detected evidence kind applies."""
     p.require("evidence:write")
     get_scoped(db, System, system_id, p)
     if classification not in ingest.CLASSIFICATIONS:
         raise Invalid("classification must be PUBLIC, INTERNAL, FCI or CUI")
+    now_ = datetime.now(timezone.utc)
+    if collected_at is not None:
+        collected_at = collected_at if collected_at.tzinfo else collected_at.replace(tzinfo=timezone.utc)
+        if collected_at > now_ + timedelta(days=1):
+            raise Invalid("collected_at cannot be in the future")
+        if collected_at < now_ - timedelta(days=3650):
+            raise Invalid("collected_at is more than 10 years ago")
+    if max_age_days is not None and not 1 <= max_age_days <= 1825:
+        raise Invalid("max_age_days must be between 1 and 1825")
     try:
         v = ingest.detect_and_validate(filename, data)
     except ingest.RejectedFile as e:
@@ -295,7 +307,9 @@ def upload_evidence(db: Session, p: Principal, system_id: str, filename: str, da
                            detected_type=v.detected_type, evidence_kind=extract.classify_kind(filename, lines),
                            classification=classification, sha256=v.sha256, size_bytes=v.size,
                            version=len(prior) + 1, storage_key=store.put(p.tenant_id, v.sha256, data),
-                           text_extracted=bool(lines), extraction_note=note, uploaded_by=p.user_id)
+                           text_extracted=bool(lines), extraction_note=note, uploaded_by=p.user_id,
+                           collected_at=collected_at or now_,
+                           expires_at=((collected_at or now_) + timedelta(days=max_age_days)) if max_age_days else None)
     db.add(art)
     db.flush()
     flags = set()
@@ -309,8 +323,47 @@ def upload_evidence(db: Session, p: Principal, system_id: str, filename: str, da
     db.flush()
     audit.record(db, p, "evidence.upload", "evidence", art.id,
                  {"sha256": v.sha256, "type": v.detected_type, "classification": classification,
-                  "version": art.version, "injection_flags": len(flags)})
+                  "version": art.version, "injection_flags": len(flags),
+                  "collected_at": art.collected_at.isoformat(), "max_age_days": max_age_days})
     return art
+
+
+def artifact_freshness(art: EvidenceArtifact, as_of: datetime | None = None) -> dict:
+    return freshness.assess(art.evidence_kind, art.collected_at, art.expires_at, as_of)
+
+
+def evidence_freshness_report(db: Session, p: Principal, assessment_id: str, as_of: datetime | None = None) -> dict:
+    """Which evidence is stale or about to be, and which objectives lean on it.
+
+    An objective is 'at risk' when it is recorded MET and every artifact behind its cited evidence
+    links is stale: the result may no longer reflect how the system runs today."""
+    p.require("read")
+    a = get_scoped(db, Assessment, assessment_id, p)
+    arts = {x.id: x for x in db.scalars(select(EvidenceArtifact).where(EvidenceArtifact.tenant_id == p.tenant_id,
+                                                                       EvidenceArtifact.system_id == a.system_id))}
+    fresh = {aid_: artifact_freshness(x, as_of) for aid_, x in arts.items()}
+    links = {l.id: l for l in db.scalars(select(EvidenceLink).where(EvidenceLink.tenant_id == p.tenant_id,
+                                                                   EvidenceLink.assessment_id == a.id))}
+    results = db.scalars(select(ObjectiveResult).where(ObjectiveResult.tenant_id == p.tenant_id,
+                                                       ObjectiveResult.assessment_id == a.id)).all()
+    by_artifact: dict[str, set] = {}
+    for l in links.values():
+        by_artifact.setdefault(l.artifact_id, set()).add(l.objective_id)
+    at_risk = []
+    for r in results:
+        cited = [links[i].artifact_id for i in (r.evidence_link_ids or []) if i in links]
+        if r.status == "MET" and cited and all(fresh[c]["state"] == "STALE" for c in cited if c in fresh):
+            at_risk.append({"objective_id": r.objective_id, "stale_artifacts": sorted({arts[c].filename for c in cited})})
+    items = []
+    for aid_, x in sorted(arts.items(), key=lambda kv: kv[1].filename):
+        f = fresh[aid_]
+        items.append({"artifact_id": aid_, "filename": x.filename, "version": x.version, "kind": x.evidence_kind,
+                      **f, "objectives": sorted(by_artifact.get(aid_, ()))})
+    counts = {s_: sum(1 for i in items if i["state"] == s_) for s_ in freshness.STATES}
+    return {"assessment_id": a.id, "as_of": (as_of or datetime.now(timezone.utc)).isoformat(), "counts": counts,
+            "met_objectives_at_risk": sorted(at_risk, key=lambda d: d["objective_id"]),
+            "artifacts": items,
+            "note": "Windows are defaults, not CMMC rules; an assessor decides whether evidence reflects the current state."}
 
 
 def list_evidence(db: Session, p: Principal, system_id: str) -> list[EvidenceArtifact]:

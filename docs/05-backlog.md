@@ -29,7 +29,7 @@ Status: ✅ done and tested in this repo · 🟡 partial · ⬜ not started
 | B-18 | Defender for Storage / ClamAV scanning; OCR (Azure Document Intelligence) for images/scans | Evidence coverage |
 | B-19 | Connectors: Entra ID, Intune, Defender, Sentinel (Graph, workload identity); Prowler + SAF/HDF ingest | Technical evidence |
 | B-20 | OSCAL export/import via compliance-trestle (SSP, assessment-results, POA&M) | Interop |
-| B-21 | Evidence freshness/expiry, drift detection, reminders, Jira/ServiceNow | Continuous monitoring |
+| B-21 | ~~Evidence freshness/expiry~~ (done 2026-12-03: collection dates, default windows, stale-evidence report, MCP tool, dashboard); still open: pulling exports directly from Microsoft Graph, drift detection, reminders, Jira/ServiceNow | Continuous monitoring |
 | B-22 | RMF module (FIPS 199, baselines, tailoring, SAR, AO decision record — never issues an ATO) | Phase 1 scope |
 | B-23 | NIST 800-53 Rev. 5 package and mappings (non-equivalence flagged) | Phase 1 scope |
 | B-24 | Retention enforcement, secure deletion, backup/restore drills | Ops |

@@ -108,3 +108,11 @@ export type Poam = {
   cmmc_poam_permitted: boolean; cmmc_poam_basis: string; status: string; risk_owner: string; remediation_owner: string;
   corrective_action: string; scheduled_completion: string | null;
 };
+
+export type FreshState = "CURRENT" | "EXPIRING_SOON" | "STALE";
+export type FreshnessReport = {
+  as_of: string; note: string; counts: Record<FreshState, number>;
+  met_objectives_at_risk: { objective_id: string; stale_artifacts: string[] }[];
+  artifacts: { artifact_id: string; filename: string; version: number; kind: string; state: FreshState;
+    collected_at: string; expires_at: string; age_days: number; days_left: number; window: string; objectives: string[] }[];
+};

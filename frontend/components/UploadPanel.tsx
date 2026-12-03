@@ -18,6 +18,7 @@ export function UploadPanel({ onDone }: { onDone: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [classification, setClassification] = useState("INTERNAL");
+  const [collected, setCollected] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
@@ -33,6 +34,7 @@ export function UploadPanel({ onDone }: { onDone: () => void }) {
       const form = new FormData();
       form.append("file", files[i]);
       form.append("classification", classification);
+      if (collected) form.append("collected_at", collected);
       try {
         const e = await apiUpload<{ evidence_kind: string; text_extracted: boolean; extraction_note: string; injection_flags: string[] }>(
           cfg, `/v1/systems/${current.system_id}/evidence`, form);
@@ -80,6 +82,11 @@ export function UploadPanel({ onDone }: { onDone: () => void }) {
               <option value="PUBLIC">Public</option><option value="INTERNAL">Internal</option>
               <option value="FCI">FCI</option><option value="CUI">CUI</option>
             </select>
+          </label>
+          <label className="grid gap-1 text-sm text-steel">Collected on <span className="sr-only">(leave empty for today)</span>
+            <input type="date" value={collected} onChange={(e) => setCollected(e.target.value)} disabled={busy}
+              max={new Date().toISOString().slice(0, 10)} title="When the export or screenshot was taken. Leave empty for today."
+              className="rounded border border-line px-2 py-1 text-[15px] text-ink" />
           </label>
           <button onClick={run} disabled={busy || files.length === 0}
             className="rounded bg-navy px-4 py-2 font-semibold text-white disabled:opacity-50">

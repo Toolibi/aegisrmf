@@ -187,15 +187,24 @@ def list_assessment_objectives(assessment_id: str, requirement_id: str | None = 
 
 @mcp.tool(annotations=WRITE)
 def upload_evidence_reference(system_id: str, filename: str, content_base64: str,
-                              classification: str = "INTERNAL", confirm: bool = False) -> dict:
-    """Upload an evidence file (base64). Validated, hashed, scanned and indexed. Requires confirm=true."""
+                              classification: str = "INTERNAL", collected_at: str | None = None,
+                              max_age_days: int | None = None, confirm: bool = False) -> dict:
+    """Upload an evidence file (base64). Validated, hashed, scanned and indexed. Requires confirm=true.
+    collected_at: ISO date the export was taken (default now); max_age_days: how long it stays current."""
     _id(system_id, "system_id")
     data = base64.b64decode(content_base64, validate=True)
+    from datetime import datetime as _dt
+    try:
+        when = _dt.fromisoformat(collected_at.replace("Z", "+00:00")) if collected_at else None
+    except ValueError:
+        raise ToolError("collected_at must be an ISO date such as 2026-11-30") from None
 
     def f(db, p):
-        art = core.upload_evidence(db, p, system_id, filename, data, classification)
+        art = core.upload_evidence(db, p, system_id, filename, data, classification,
+                                   collected_at=when, max_age_days=max_age_days)
         return {"artifact_id": art.id, "sha256": art.sha256, "version": art.version, "kind": art.evidence_kind,
-                "text_extracted": art.text_extracted, "injection_flags": art.injection_flags}
+                "text_extracted": art.text_extracted, "injection_flags": art.injection_flags,
+                "freshness": core.artifact_freshness(art)}
     return _run("upload_evidence_reference", f, scope="evidence:write", confirm=confirm, filename=filename[:200])
 
 
@@ -220,6 +229,20 @@ def map_evidence_to_controls(assessment_id: str, objective_id: str | None = None
                                                 "origin": l.origin, "confidence": l.confidence,
                                                 "citation": l.citation} for l in rows]}
     return _run("map_evidence_to_controls", f, assessment_id=assessment_id)
+
+
+@mcp.tool(annotations=READ)
+def check_evidence_freshness(assessment_id: str, only_problems: bool = True) -> dict:
+    """Stale or soon-to-expire evidence (e.g. a Conditional Access export past its window) and the
+    MET objectives that rest only on stale evidence. Windows are defaults, not CMMC rules."""
+    _id(assessment_id, "assessment_id")
+
+    def f(db, p):
+        r = core.evidence_freshness_report(db, p, assessment_id)
+        if only_problems:
+            r["artifacts"] = [a for a in r["artifacts"] if a["state"] != "CURRENT"]
+        return {"notice": UNTRUSTED, **r}
+    return _run("check_evidence_freshness", f, assessment_id=assessment_id)
 
 
 @mcp.tool(annotations=READ)

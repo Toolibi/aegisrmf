@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useApi, useWorkspace } from "@/components/Workspace";
 import { AiLabel, Empty } from "@/components/Status";
 import { UploadPanel } from "@/components/UploadPanel";
+import { FreshnessPanel } from "@/components/Freshness";
 import { api, Link as EvLink, Requirement } from "@/lib/api";
 
 export default function EvidenceReview() {
@@ -54,6 +55,7 @@ export default function EvidenceReview() {
         <p className="text-steel">{Object.keys(done).length} reviewed this session. <button className="text-navy underline" onClick={() => { setDone({}); refresh(); }}>Refresh the list</button></p>
       )}
       <UploadPanel onDone={() => setDone({})} />
+      <FreshnessPanel key={Object.keys(done).length} assessmentId={current.id} />
       {links.data && pending.length === 0 && <Empty title="Nothing waiting for review">Add evidence above, and the analyzer will propose links here.</Empty>}
       {groups.length > 0 && (
         <p className="text-steel">{pending.length} proposed links on {groups.length} evidence lines, strongest first.</p>

@@ -21,8 +21,10 @@ def main():
     from aegisrmf.db import session_scope
     from aegisrmf.models import Tenant, User
     with session_scope() as db:
-        if db.scalar(select(Tenant).where(Tenant.slug == SLUG)):
-            print("demo already seeded")
+        t = db.scalar(select(Tenant).where(Tenant.slug == SLUG))
+        if t:
+            _refresh_demo_dates(db, t.id)
+            print("demo already seeded; demo evidence dates refreshed")
             return
     import demo  # tools/demo.py, same flow used in tests and recordings
     demo.SLUG = SLUG
@@ -35,6 +37,23 @@ def main():
         db.flush()
         install_known_key(db, viewer, key, {"read"}, label="public read-only demo")
     print("demo seeded; viewer key installed")
+
+
+def _refresh_demo_dates(db, tenant_id):
+    """Keep the fictional collection dates relative to today, so the public demo always shows one
+    stale and one expiring export (the demo tenant only; its data is synthetic)."""
+    from datetime import datetime, timedelta, timezone
+
+    from sqlalchemy import select
+
+    from aegisrmf.db import bind_tenant
+    from aegisrmf.models import EvidenceArtifact
+    import demo
+    bind_tenant(db, tenant_id)
+    for art in db.scalars(select(EvidenceArtifact).where(EvidenceArtifact.tenant_id == tenant_id)):
+        ago = demo.COLLECTED_DAYS_AGO.get(art.filename)
+        if ago:
+            art.collected_at = datetime.now(timezone.utc) - timedelta(days=ago)
 
 
 if __name__ == "__main__":

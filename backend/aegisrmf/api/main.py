@@ -267,14 +267,33 @@ def asset(system_id: str, body: AssetIn, p: Principal = Depends(principal), db: 
 
 @app.post("/v1/systems/{system_id}/evidence", status_code=201)
 async def upload(system_id: str, file: UploadFile = File(...), classification: str = Form("INTERNAL"),
+                 collected_at: str | None = Form(None), max_age_days: int | None = Form(None),
                  p: Principal = Depends(principal), db: Session = Depends(get_session)):
     data = await file.read(get_settings().max_upload_bytes + 1)
-    return _row(core.upload_evidence(db, p, system_id, file.filename or "upload", data, classification))
+    when = _parse_when(collected_at) if collected_at else None
+    art = core.upload_evidence(db, p, system_id, file.filename or "upload", data, classification,
+                               collected_at=when, max_age_days=max_age_days)
+    return {**_row(art), "freshness": core.artifact_freshness(art)}
+
+
+def _parse_when(v: str):
+    from datetime import datetime as _dt
+    try:
+        return _dt.fromisoformat(v.replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(422, "use an ISO date such as 2026-11-30 or 2026-11-30T14:00:00Z") from None
 
 
 @app.get("/v1/systems/{system_id}/evidence")
 def evidence(system_id: str, p: Principal = Depends(principal), db: Session = Depends(get_session)):
-    return [_row(e) for e in core.list_evidence(db, p, system_id)]
+    return [{**_row(e), "freshness": core.artifact_freshness(e)} for e in core.list_evidence(db, p, system_id)]
+
+
+@app.get("/v1/assessments/{aid}/evidence-freshness")
+def evidence_freshness(aid: str, as_of: str | None = None, p: Principal = Depends(principal),
+                       db: Session = Depends(get_session)):
+    """Stale and soon-to-expire evidence, and MET objectives that rest only on stale evidence."""
+    return core.evidence_freshness_report(db, p, aid, _parse_when(as_of) if as_of else None)
 
 
 @app.post("/v1/assessments", status_code=201)

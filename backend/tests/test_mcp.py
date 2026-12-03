@@ -12,7 +12,8 @@ EXPECTED = {"list_frameworks", "get_framework_controls", "list_systems", "create
             "get_assessment_status", "list_assessment_objectives", "upload_evidence_reference",
             "analyze_evidence", "map_evidence_to_controls", "get_control_findings", "calculate_cmmc_score",
             "generate_gap_analysis", "create_poam", "update_poam", "list_overdue_remediations",
-            "get_risk_register", "generate_ssp_draft", "generate_sar_draft", "generate_executive_report", "export_oscal_package"}
+            "get_risk_register", "generate_ssp_draft", "generate_sar_draft", "generate_executive_report", "export_oscal_package",
+            "check_evidence_freshness"}
 WRITES = {"create_assessment", "upload_evidence_reference", "analyze_evidence", "create_poam", "update_poam",
           "generate_ssp_draft", "generate_sar_draft", "export_oscal_package"}
 

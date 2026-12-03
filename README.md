@@ -64,8 +64,13 @@ https://github.com/user-attachments/assets/b06b8f7f-100d-4579-9ea9-a3898e5cdb54
 - **Built like a CUI system.** Tenant from credential only, PostgreSQL row-level security (fail closed),
   hash-chained audit log, content-sniffed uploads (malware hook, macro/XXE/zip-bomb rejection),
   prompt-injection screening, and a three-part CUI gate before any AI call (FedRAMP High scope, US data residency, DFARS 7012 terms).
-- **MCP done safely.** 20 tools, read-only default, write/export tools need a scope **and** `confirm=true`,
+- **MCP done safely.** 21 tools, read-only default, write/export tools need a scope **and** `confirm=true`,
   per-key rate limits, every call audited, AI agents cannot record results, review evidence or finalize.
+- **Knows when evidence has gone stale.** Every file carries the date it was collected. A Conditional Access
+  export from last quarter is flagged once it passes its window (defaults: 90 days for configuration exports,
+  30 for logs and scans, a year for policies; override per file or per deployment), and any objective recorded
+  as MET using only stale evidence is called out on the dashboard and through MCP (`check_evidence_freshness`).
+  Added after a reader asked about exactly this on LinkedIn.
 - **Speaks the formats assessors and agencies use.** OSCAL 1.2 assessment-results and POA&M exports
   (built with NIST-aligned compliance-trestle models, schema-validated in tests), plus an SPRS-ready
   summary: score, assessment date, POA&M count and earliest closeout.
@@ -87,7 +92,7 @@ Pick a general GRC platform for many frameworks. AegisRMF is narrower and goes d
 ## Verification status (honest)
 | Area | Status |
 |---|---|
-| Test suite | **72 pass + 1 PG-only skip on SQLite** (incl. OSCAL schema validation and SPRS summary); the PostgreSQL 16 RLS run is in CI |
+| Test suite | **76 pass on PostgreSQL 16 with RLS enforced** (75 + 1 PG-only skip on SQLite), incl. OSCAL schema validation, SPRS summary and evidence freshness |
 | Vertical slice: tenant → system → catalog → evidence → findings → score → POA&M → SSP → report | ✅ tested end to end (`tests/test_vertical_slice.py`, `tools/demo.py`) |
 | MCP over streamable HTTP with bearer auth (initialize + tools/call) | ✅ tested in-process |
 | Scoring rules human sign-off | ⏳ `review.status = PENDING_HUMAN_REVIEW` until a qualified reviewer approves |
