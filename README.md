@@ -31,9 +31,9 @@ read-only by default.
 | MCP (streamable HTTP) | `https://aegis-mcp.happypond-7ca3ac80.centralus.azurecontainerapps.io/mcp` |
 | Read-only demo key | `aeg_demo0public_da6f0218d788384a26557eaadacfdf9633a58e633e3b4618` |
 
-The key can only read the fictional tenant: writes, exports and admin calls return 403. Hosted on Azure Container Apps +
-PostgreSQL (row-level security on), deployed by `infra/azure/deploy-demo.sh`. It runs on trial credits, so it may be
-taken down after December 2026; `docker compose up` gives you the same thing locally.
+The key can only read the fictional tenant: writes, exports and admin calls return 403. Hosted on Azure Container Apps (scales to zero, so the
+first visit after a quiet spell takes ~15-30 s) with PostgreSQL on Neon's free tier, row-level security on. Deployed by
+`infra/azure/deploy-demo.sh`, database moved by `infra/azure/move-to-neon.sh`. `docker compose up` gives you the same thing locally.
 
 ## Demos
 
